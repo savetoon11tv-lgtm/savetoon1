@@ -1,0 +1,723 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dải Ngân Hà - Hành Tinh Tương Tác</title>
+
+    <style>
+        @import "https://fonts.googleapis.com/css2?family=Megrim&display=swap";
+
+        body {
+            overflow: hidden;
+            margin: 0;
+            background-color: #160016;
+            cursor: default;
+        }
+
+        #word {
+            font-family: Megrim, cursive;
+            font-size: 9vh;
+            position: absolute;
+            margin: 10px;
+            color: #fc0;
+            -webkit-text-stroke: 0.15vh #c0f;
+            text-shadow: 0 0 10px rgba(255,165,0,0.5), 0 0 20px rgba(255,165,0,0.3);
+            z-index: 10;
+        }
+
+        /* Styles cho Overlay hiển thị ảnh */
+        #imageOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.3s ease, visibility 0.3s ease;
+        }
+
+        #imageOverlay.visible {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        #imageOverlay img {
+            max-width: 90%;
+            max-height: 90%;
+            object-fit: contain;
+            border: 5px solid white;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.5);
+        }
+
+        #closeButton {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            font-size: 30px;
+            color: white;
+            cursor: pointer;
+            font-family: sans-serif;
+            z-index: 1001;
+        }
+
+        /* --- CSS CHO MÀN HÌNH LOADING --- */
+        #loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+            transition: opacity 1s ease-out;
+        }
+
+        #loading-text {
+            font-family: monospace;
+            color: #00ffcc; /* Màu neon xanh/lục */
+            font-size: 2.5vh;
+            margin-bottom: 20px;
+            letter-spacing: 3px;
+            text-shadow: 0 0 5px #00ffcc;
+        }
+
+        #loading-progress {
+            width: 300px;
+            height: 5px;
+            border: 1px solid #00ffcc;
+            overflow: hidden;
+        }
+
+        #loading-progress::after {
+            content: "";
+            display: block;
+            height: 100%;
+            width: 0%;
+            background-color: #00ffcc;
+            transition: width 1.5s ease-out; /* Tốc độ thanh tiến trình */
+        }
+
+        /* Kích hoạt hoạt ảnh tiến trình */
+        .loaded #loading-progress::after {
+            width: 100%;
+        }
+        /* --- KẾT THÚC LOADING CSS --- */
+
+    </style>
+</head>
+<body>
+    <div id="loading-screen">
+        <div id="loading-text">INITIALIZING GALAXY SYSTEMS...</div>
+        <div id="loading-progress"></div>
+    </div>
+    
+    <div id="word">Minh_Thùy_cute</div>
+
+    <div id="imageOverlay">
+        <img id="overlayImage" src="" alt="Displayed Image">
+        <span id="closeButton">&times;</span>
+    </div>
+
+    <script type="module">
+        import * as THREE from "https://cdn.skypack.dev/three@0.136.0";
+        import { OrbitControls } from "https://cdn.skypack.dev/three@0.136.0/examples/jsm/controls/OrbitControls";
+
+        // CÀI ĐẶT CƠ BẢN SCENE, FOG, CAMERA, RENDERER
+        let scene = new THREE.Scene();
+        const FOG_COLOR_VAL = 0x160016;
+        const FOG_COLOR = new THREE.Color(FOG_COLOR_VAL);
+
+        scene.background = FOG_COLOR;
+        scene.fog = new THREE.Fog(FOG_COLOR_VAL, 40, 150);
+
+        let camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 1, 1000);
+        camera.position.set(0, 4, 21);
+        let renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(innerWidth, innerHeight);
+        document.body.appendChild(renderer.domElement);
+        window.addEventListener("resize", event => {
+            camera.aspect = innerWidth / innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(innerWidth, innerHeight);
+        })
+
+        let controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.enablePan = false;
+
+        let gu = {
+            time: { value: 0 },
+            PI2: { value: Math.PI * 2 }
+        }
+
+        // --- DẢI NGÂN HÀ (Hình trái tim) ---
+        let sizes_galaxy = [];
+        let shift_galaxy = [];
+        let pushShift_galaxy = () => {
+            shift_galaxy.push(
+                Math.random() * Math.PI,
+                Math.random() * Math.PI * 2,
+                (Math.random() * 0.9 + 0.1) * Math.PI * 0.1,
+                Math.random() * 0.9 + 0.1
+            );
+        }
+
+        let pts_galaxy = new Array(25000).fill().map(p => {
+            sizes_galaxy.push(Math.random() * 2.0 + 0.8);
+            pushShift_galaxy();
+            return new THREE.Vector3().randomDirection().multiplyScalar(Math.random() * 0.5 + 10.5);
+        })
+
+        for (let i = 0; i < 50000; i++) {
+            let r = 20, R = 40;
+            let rand = Math.pow(Math.random(), 1.5);
+            let radius = Math.sqrt(R * R * rand + (1 - rand) * r * r);
+            pts_galaxy.push(new THREE.Vector3().setFromCylindricalCoords(radius, Math.random() * 2 * Math.PI, (Math.random() - 0.5) * 0.5));
+            sizes_galaxy.push(Math.random() * 2.0 + 0.8);
+            pushShift_galaxy();
+        }
+
+        let g_galaxy = new THREE.BufferGeometry().setFromPoints(pts_galaxy);
+        g_galaxy.setAttribute("sizes", new THREE.Float32BufferAttribute(sizes_galaxy, 1));
+        g_galaxy.setAttribute("shift", new THREE.Float32BufferAttribute(shift_galaxy, 4));
+
+        let m_galaxy = new THREE.PointsMaterial({
+            size: 0.15,
+            transparent: true,
+            opacity: 0.85,
+            depthTest: false,
+            blending: THREE.AdditiveBlending,
+            onBeforeCompile: shader => {
+                shader.uniforms.time = gu.time;
+                shader.uniforms.PI2 = gu.PI2;
+
+                shader.vertexShader = `
+                uniform float time;
+                uniform float PI2;
+                attribute float sizes;
+                attribute vec4 shift;
+                varying vec3 vColor;
+                varying float vAlpha;
+
+                ${shader.vertexShader}
+                `.replace(
+                        `gl_PointSize = size;`,
+                        `gl_PointSize = size * sizes * (1.0 + sin(time * shift.w * 0.5) * 0.2);`
+                    ).replace(
+                        `#include <color_vertex>`,
+                        `#include <color_vertex>
+                    float d = length(abs(position) / vec3(40., 5., 40));
+                    d = clamp(d, 0., 1.);
+                    vColor = mix(pow(vec3(255., 180., 0.)/255., vec3(2.2)), pow(vec3(150., 50., 255.)/255., vec3(2.2)), d);
+                    vAlpha = shift.w;
+                  `
+                    ).replace(
+                        `#include <begin_vertex>`,
+                        `#include <begin_vertex>
+                    float t = time;
+                    float moveT = mod(shift.x + shift.z * t, PI2);
+                    float moveS = mod(shift.y + shift.z * t, PI2);
+                    transformed += vec3(cos(moveS) * sin(moveT), cos(moveT), sin(moveS) * sin(moveT)) * shift.a;
+                  `
+                    );
+
+                shader.fragmentShader = `
+                uniform float time;
+                varying vec3 vColor;
+                varying float vAlpha;
+
+                // CÔNG THỨC heartSDF ỔN ĐỊNH VÀ TINH CHỈNH ĐỂ MƯỢT HƠN
+                float heartSDF(vec2 p) {
+                    p = (p - 0.5) * 2.0; 
+                    p.y = -p.y; 
+                    p *= 1.25; // Điều chỉnh kích thước tổng thể
+                    
+                    float f = pow(p.x*p.x + p.y*p.y - 1.0, 3.0) - p.x*p.x*p.y*p.y*p.y;
+                    return f * 5.0; 
+                }
+
+                ${shader.fragmentShader}
+                `.replace(
+                        `#include <clipping_planes_fragment>`,
+                        `#include <clipping_planes_fragment>
+                    float d = heartSDF(gl_PointCoord.xy);
+                  `
+                    ).replace(
+                        `vec4 diffuseColor = vec4( diffuse, opacity );`,
+                        `
+                    // Tinh chỉnh độ mượt và glow
+                    float baseOpacity = smoothstep(0.00, -0.015, d); 
+                    float glow = pow(smoothstep(0.01, -0.01, d), 5.0); 
+                    float flicker = (sin(time * vAlpha * 4.0) * 0.35 + 0.65);
+
+                    vec4 diffuseColor = vec4( vColor, (baseOpacity + glow * 1.0) * flicker * 0.9);
+                    `
+                    );
+            }
+        });
+        let p_galaxy = new THREE.Points(g_galaxy, m_galaxy);
+        p_galaxy.rotation.order = "ZYX";
+        p_galaxy.rotation.z = 0.2;
+        scene.add(p_galaxy);
+        // --- KẾT THÚC DẢI NGÂN HÀ ---
+
+        // --- HÀNH TINH NHỎ LƠ LỬNG (Hình tròn) ---
+        const NUM_SMALL_PLANETS = 300000;
+        const PLANET_SIZE = 7.0;
+        const PLANET_RADIUS_RANGE = 3000;
+        const PLANET_COLOR = new THREE.Color(0xFFFFFF);
+        const PLANET_MOVEMENT_SPEED = 1000;
+        const PLANET_ROTATION_SPEED = 5;
+        let smallPlanetsPositions = [];
+        let smallPlanetsSizes = [];
+        let smallPlanetsColors = [];
+        let smallPlanetsVelocity = [];
+        let smallPlanetsOffset = [];
+        for (let i = 0; i < NUM_SMALL_PLANETS; i++) {
+            let x = (Math.random() - 0.5) * 2 * PLANET_RADIUS_RANGE;
+            let y = (Math.random() - 0.5) * 2 * PLANET_RADIUS_RANGE;
+            let z = (Math.random() - 0.5) * 2 * PLANET_RADIUS_RANGE;
+            smallPlanetsPositions.push(x, y, z);
+            smallPlanetsSizes.push(PLANET_SIZE * (0.5 + Math.random() * 0.7));
+            let brightness = 0.5 + Math.random() * 0.5;
+            smallPlanetsColors.push(
+                PLANET_COLOR.r * brightness,
+                PLANET_COLOR.g * brightness,
+                PLANET_COLOR.b * brightness
+            );
+            smallPlanetsVelocity.push(
+                (Math.random() - 0.5) * PLANET_MOVEMENT_SPEED * 0.01,
+                (Math.random() - 0.5) * PLANET_MOVEMENT_SPEED * 0.01,
+                (Math.random() - 0.5) * PLANET_MOVEMENT_SPEED * 0.01
+            );
+            smallPlanetsOffset.push(Math.random() * Math.PI * 2);
+        }
+        let smallPlanetsGeometry = new THREE.BufferGeometry();
+        smallPlanetsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(smallPlanetsPositions, 3));
+        smallPlanetsGeometry.setAttribute('size', new THREE.Float32BufferAttribute(smallPlanetsSizes, 1));
+        smallPlanetsGeometry.setAttribute('customColor', new THREE.Float32BufferAttribute(smallPlanetsColors, 3));
+        smallPlanetsGeometry.setAttribute('velocity', new THREE.Float32BufferAttribute(smallPlanetsVelocity, 3));
+        smallPlanetsGeometry.setAttribute('offset', new THREE.Float32BufferAttribute(smallPlanetsOffset, 1));
+
+        // Khởi tạo đối tượng `smallPlanets`
+        let smallPlanets = new THREE.Points(smallPlanetsGeometry, new THREE.ShaderMaterial({
+            uniforms: {
+                time: gu.time,
+                color: { value: PLANET_COLOR }
+            },
+            vertexShader: `
+            uniform float time;
+            attribute float size;
+            attribute vec3 customColor;
+            attribute vec3 velocity;
+            attribute float offset;
+            varying vec4 vColor;
+            void main() {
+                vColor = vec4(customColor, 1.0);
+                float angle = time *0.05 + offset;
+                float rotationX = cos(angle) * 1.0;
+                float rotationZ = sin(angle) * 1.0;
+                vec3 newPosition = position + velocity * time;
+                newPosition.xz += vec2(rotationX, rotationZ);
+                vec4 mvPosition = modelViewMatrix * vec4( newPosition, 1.0 );
+                gl_PointSize = size * ( 300.0 / -mvPosition.z );
+                gl_Position = projectionMatrix * mvPosition;
+            }
+        `,
+            fragmentShader: `
+            varying vec4 vColor;
+            void main() {
+                float r = 0.0, delta = 0.0, alpha = 1.0;
+                vec2 center = gl_PointCoord - 0.5;
+                r = length(center);
+                alpha = smoothstep(0.5, 0.0, r);
+
+                gl_FragColor = vec4( vColor.rgb, vColor.a * alpha );
+                gl_FragColor.rgb += vec3(0.05);
+            }
+        `,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthTest: false,
+            vertexColors: true
+        }));
+
+        scene.add(smallPlanets);
+        // --- KẾT THÚC HÀNH TINH NHỎ ---
+
+        // --- KHỐI TẠO VỆT SAO CHỔI DẠNG HẠT (GIỮ NGUYÊN) ---
+        const NUM_COMET_STREAKS = 9;
+        const COMET_SPEED = 6.0;
+        const COMET_RADIUS = 35;
+        const STREAK_PARTICLES = 120;
+        const PARTICLE_SPACING = 0.2;
+        const COMET_HEAD_SIZE = 1.05;
+        const COMET_COLOR = new THREE.Color(0x4D4DFF);
+        const COMET_SCALE = 200.0;
+
+        const cometVertexShader = `
+                    attribute float size;
+                    attribute vec3 customColor;
+                    varying vec4 vColor;
+                    void main() {
+                        vColor = vec4(customColor, 1.0);
+                        vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+                        gl_PointSize = size * ( ${COMET_SCALE}.0 / -mvPosition.z );
+                        gl_Position = projectionMatrix * mvPosition;
+                    }
+                `;
+
+        const cometFragmentShader = `
+                    varying vec4 vColor;
+                    void main() {
+                        float r = 0.0, delta = 0.0, alpha = 1.0;
+                        vec2 center = gl_PointCoord - 0.5;
+                        r = length(center);
+                        alpha = smoothstep(0.5, 0.0, r);
+
+                        gl_FragColor = vec4( vColor.rgb, vColor.a * alpha );
+                        gl_FragColor.rgb *= 1.5;
+                    }
+                `;
+
+        let comets_data = [];
+
+        for (let i = 0; i < NUM_COMET_STREAKS; i++) {
+            let comet_angle = Math.random() * Math.PI * 2;
+            let orbit_rotation = Math.random() * Math.PI * 2;
+            let initial_radius = COMET_RADIUS * (0.8 + Math.random() * 0.2);
+            let speed_factor = 1.5 + Math.random() * 0.5;
+            let tilt_factor = Math.random() * 0.2 - 0.1;
+
+            let positions = new Float32Array(STREAK_PARTICLES * 3);
+            let sizes = new Float32Array(STREAK_PARTICLES);
+            let customColors = new Float32Array(STREAK_PARTICLES * 3);
+
+            for (let j = 0; j < STREAK_PARTICLES; j++) {
+                let factor = 1.0 - (j / STREAK_PARTICLES);
+
+                sizes[j] = COMET_HEAD_SIZE * factor * factor * speed_factor;
+
+                let opacity_factor = factor * factor * factor;
+
+                customColors[j * 3] = COMET_COLOR.r * opacity_factor;
+                customColors[j * 3 + 1] = COMET_COLOR.g * opacity_factor;
+                customColors[j * 3 + 2] = COMET_COLOR.b * opacity_factor;
+            }
+
+            let geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+            geometry.setAttribute('customColor', new THREE.BufferAttribute(customColors, 3));
+
+            let material = new THREE.ShaderMaterial({
+                uniforms: {
+                    color: { value: COMET_COLOR }
+                },
+                vertexShader: cometVertexShader,
+                fragmentShader: cometFragmentShader,
+                transparent: true,
+                blending: THREE.AdditiveBlending,
+                depthTest: false,
+                vertexColors: true
+            });
+
+            let cometMesh = new THREE.Points(geometry, material);
+            scene.add(cometMesh);
+
+            comets_data.push({
+                mesh: cometMesh,
+                angle: comet_angle,
+                orbit_rotation: orbit_rotation,
+                initial_radius: initial_radius,
+                speed_factor: speed_factor,
+                tilt_factor: tilt_factor,
+                current_head_pos: new THREE.Vector3(),
+                direction: new THREE.Vector3(0, 0, 0),
+                positions_array: positions,
+                color_attributes: geometry.attributes.customColor
+            });
+        }
+        // --- KẾT THÚC KHỐI VỆT SAO CHỔI ---
+
+        // ✨ KHỐI HÀNH TINH BẮT MẮT, QUAY VÀ TƯƠNG TÁC ✨
+        const textureLoader = new THREE.TextureLoader();
+        // SỬ DỤNG ĐƯỜNG DẪN CHÍNH XÁC: 'iamge/imageN.jpg'
+        const IMAGE_FILES = [
+            'iamge/image1.jpg', 'iamge/image2.jpg', 'iamge/image3.jpg', 'iamge/image4.jpg',
+            'iamge/image5.jpg', 'iamge/image6.jpg', 'iamge/image7.jpg', 'iamge/image8.jpg'
+        ];
+        const interactivePlanets = [];
+        
+        // GIÁ TRỊ MỚI: Định nghĩa quỹ đạo
+        const ORBIT_RADIUS = 60; // Bán kính quỹ đạo lớn
+        const ORBIT_SPEED_BASE = 0.05; // Tốc độ quay cơ sở
+        const PLANET_INTERACTIVE_SIZE = 4.5; // Tăng kích thước hành tinh
+        const PLANET_ELEVATION = 5; // Độ cao so với mặt phẳng x-z
+
+        // Khởi tạo các thông số quỹ đạo cho từng hành tinh
+        const planetOrbitData = [];
+        
+        // Thêm ánh sáng cần thiết cho vật liệu MeshLambertMaterial
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5); // Ánh sáng nền
+        scene.add(ambientLight);
+
+        const pointLight = new THREE.PointLight(0xffffff, 200, 100); // Ánh sáng điểm mạnh
+        pointLight.position.set(0, 0, 0); // Đặt ở trung tâm Dải Ngân Hà
+        scene.add(pointLight);
+
+        // LẤY CÁC PHẦN TỬ LOADING HTML
+        const loadingScreen = document.getElementById('loading-screen');
+        let loadedCount = 0; // Biến đếm số lượng tài nguyên đã tải
+        const totalResources = IMAGE_FILES.length;
+
+
+        // HÀM CHẠY SAU KHI TẤT CẢ TÀI NGUYÊN ĐÃ TẢI XONG
+        function onLoadingComplete() {
+            // Kích hoạt hoạt ảnh tiến trình (thanh bar chạy đến 100%)
+            loadingScreen.classList.add('loaded');
+            
+            // Đợi một chút để người dùng xem thanh tiến trình hoàn tất
+            setTimeout(() => {
+                // Làm mờ dần màn hình loading
+                loadingScreen.style.opacity = 0;
+                
+                // Loại bỏ màn hình loading khỏi DOM sau khi mờ dần
+                setTimeout(() => {
+                    loadingScreen.remove();
+                }, 1000); // 1 giây sau khi mờ
+                
+            }, 1500); // Đợi 1.5 giây sau khi thanh tiến trình đầy
+        }
+
+
+        IMAGE_FILES.forEach((file, index) => {
+            
+            const geometry = new THREE.SphereGeometry(PLANET_INTERACTIVE_SIZE, 32, 32);
+            
+            // TẠO MATERIAL BẰNG MÀU TẠM THỜI
+            const material = new THREE.MeshLambertMaterial({ 
+                color: 0x444444, // Màu xám tạm thời
+                transparent: true,
+                emissive: new THREE.Color(0x8888ff), 
+                emissiveIntensity: 3.5, 
+                blending: THREE.AdditiveBlending
+            });
+            const planet = new THREE.Mesh(geometry, material);
+
+            // BẮT ĐẦU LOAD TEXTURE
+            // Kỹ thuật Cache Busting
+            const fileWithCacheBust = file + '?v=' + Date.now();
+
+            textureLoader.load(fileWithCacheBust, (texture) => {
+                // CALLBACK KHI TẢI THÀNH CÔNG
+                texture.minFilter = THREE.LinearFilter;
+                texture.magFilter = THREE.LinearFilter;
+                
+                material.map = texture;
+                material.needsUpdate = true;
+                material.color.set(0xffffff);
+                
+                // Gán đường dẫn file gốc vào userData (cần thiết cho chức năng click)
+                planet.userData.imageSrc = file; 
+
+                // LOGIC THEO DÕI TẢI XONG
+                loadedCount++; 
+                if (loadedCount === totalResources) {
+                    onLoadingComplete(); 
+                }
+
+            }, undefined, (error) => {
+                 // CALLBACK KHI TẢI THẤT BẠI (Rất quan trọng)
+                 console.error('Lỗi tải ảnh:', file, error); 
+                 loadedCount++; // Vẫn tăng biến đếm để chương trình không bị kẹt
+                 if (loadedCount === totalResources) {
+                    onLoadingComplete();
+                 }
+            });
+            
+            // Khởi tạo quỹ đạo ngẫu nhiên
+            planetOrbitData.push({
+                mesh: planet,
+                angle: Math.random() * Math.PI * 2, // Góc khởi tạo
+                rotationX: Math.random() * Math.PI, // Góc nghiêng X ngẫu nhiên
+                rotationZ: Math.random() * Math.PI, // Góc nghiêng Z ngẫu nhiên
+                radius: ORBIT_RADIUS + (Math.random() - 0.5) * 10, // Bán kính ngẫu nhiên nhẹ
+                speed: ORBIT_SPEED_BASE * (1 + (Math.random() - 0.5) * 0.5), // Tốc độ ngẫu nhiên
+            });
+            
+            scene.add(planet);
+            interactivePlanets.push(planet);
+        });
+
+        // RAYCASTING VÀ XỬ LÝ CLICK
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+        const imageOverlay = document.getElementById('imageOverlay');
+        const overlayImage = document.getElementById('overlayImage');
+        const closeButton = document.getElementById('closeButton');
+
+        function onPointerClick(event) {
+            // LƯU Ý: Phải kiểm tra tồn tại của userData trước khi truy cập
+            if (imageOverlay.classList.contains('visible')) return;
+
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+
+            const intersects = raycaster.intersectObjects(interactivePlanets);
+
+            if (intersects.length > 0) {
+                const clickedPlanet = intersects[0].object;
+
+                // TRUY CẬP AN TOÀN userData
+                if(clickedPlanet.userData.imageSrc) {
+                     overlayImage.src = clickedPlanet.userData.imageSrc;
+                }
+                
+                imageOverlay.classList.add('visible');
+                controls.enabled = false;
+            }
+        }
+
+        function closeImageOverlay() {
+            imageOverlay.classList.remove('visible');
+            overlayImage.src = "";
+            controls.enabled = true;
+        }
+
+        window.addEventListener('click', onPointerClick);
+        closeButton.addEventListener('click', closeImageOverlay);
+
+
+        let clock = new THREE.Clock();
+        const scratchVector = new THREE.Vector3();
+
+        // --- VÒNG LẶP RENDER CHÍNH ---
+        renderer.setAnimationLoop(() => {
+            controls.update();
+            
+            const delta = clock.getDelta(); 
+            let t = clock.getElapsedTime() * 0.5;
+
+            // Dải Ngân Hà
+            let rotationSpeedFactor = 1.0;
+            gu.time.value = (t * rotationSpeedFactor) * Math.PI;
+            p_galaxy.rotation.y = t * 0.05 * rotationSpeedFactor;
+
+            // KHỐI QUỸ ĐẠO: CẬP NHẬT QUỸ ĐẠO VÀ XOAY CỦA HÀNH TINH
+            planetOrbitData.forEach(data => {
+                // 1. Cập nhật góc quay
+                data.angle += data.speed * delta;
+                
+                // 2. Tính toán vị trí cơ sở (trên mặt phẳng X-Z, nhưng đã nghiêng)
+                let x = data.radius * Math.cos(data.angle);
+                let z = data.radius * Math.sin(data.angle);
+                let y = 0; // Bắt đầu ở trục Y=0
+                
+                let position = new THREE.Vector3(x, y, z);
+                
+                // 3. Áp dụng xoay ngẫu nhiên 3D (Độ nghiêng quỹ đạo)
+                position.applyAxisAngle(new THREE.Vector3(1, 0, 0), data.rotationX); // Xoay quanh trục X
+                position.applyAxisAngle(new THREE.Vector3(0, 0, 1), data.rotationZ); // Xoay quanh trục Z
+
+                // 4. Áp dụng vị trí đã tính toán
+                data.mesh.position.copy(position);
+
+                // 5. Tự quay (Rotation)
+                data.mesh.rotation.y += 0.01;
+            });
+
+            // CẬP NHẬT VỊ TRÍ VỆT SAO CHỔI DẠNG HẠT
+            comets_data.forEach(comet => {
+                let R = comet.initial_radius;
+
+                comet.angle += COMET_SPEED * comet.speed_factor * delta * 0.15;
+
+                let current_angle = comet.angle;
+                let orbit_rotation = comet.orbit_rotation;
+
+                let x_new = R * Math.cos(orbit_rotation + comet.tilt_factor) * Math.cos(current_angle);
+                let y_new = R * Math.sin(current_angle);
+                let z_new = R * Math.sin(orbit_rotation + comet.tilt_factor) * Math.cos(current_angle);
+
+                let head_pos_old = comet.current_head_pos.clone();
+                let head_pos_new = new THREE.Vector3(x_new, y_new, z_new);
+
+                comet.direction.copy(head_pos_new).sub(head_pos_old).normalize();
+
+                comet.current_head_pos.copy(head_pos_new);
+
+                let positions = comet.positions_array;
+                let customColors = comet.color_attributes.array;
+
+                for (let j = 0; j < STREAK_PARTICLES; j++) {
+                    let trail_offset = j * PARTICLE_SPACING;
+
+                    scratchVector.copy(comet.direction).multiplyScalar(trail_offset);
+                    scratchVector.subVectors(head_pos_new, scratchVector);
+
+                    positions[j * 3] = scratchVector.x;
+                    positions[j * 3 + 1] = scratchVector.y;
+                    positions[j * 3 + 2] = scratchVector.z;
+
+                    let factor = 1.0 - (j / STREAK_PARTICLES);
+                    let opacity_factor = factor * factor * factor;
+
+                    customColors[j * 3] = COMET_COLOR.r * opacity_factor;
+                    customColors[j * 3 + 1] = COMET_COLOR.g * opacity_factor;
+                    customColors[j * 3 + 2] = COMET_COLOR.b * opacity_factor;
+                }
+
+                comet.mesh.geometry.attributes.position.needsUpdate = true;
+                comet.color_attributes.needsUpdate = true;
+            });
+
+            // HIỆU ỨNG DAO ĐỘNG NỀN
+            let colorFactor = Math.sin(t * 0.5) * 0.05 + 0.95;
+            let newColor = FOG_COLOR.clone().lerp(new THREE.Color(0x200020), colorFactor * 0.1);
+
+            scene.background.copy(newColor);
+            if (scene.fog) {
+                scene.fog.color.copy(newColor);
+            }
+
+            renderer.render(scene, camera);
+        });
+    </script>
+
+    <script>
+        // Phần quản lý nhạc nền (Giữ nguyên)
+        const audioFile = 'tiktok_music_7164672777356594458.mp3';
+        let backgroundMusic = new Audio(audioFile);
+        backgroundMusic.loop = true;
+
+        function startAudio() {
+            backgroundMusic.play().then(() => {
+                console.log("Audio started successfully.");
+            }).catch(error => {
+                console.warn("Autoplay was prevented. User interaction required.", error);
+            });
+
+            document.removeEventListener('click', startAudio);
+            document.removeEventListener('touchend', startAudio);
+        }
+
+        document.addEventListener('click', startAudio);
+        document.addEventListener('touchend', startAudio);
+    </script>
+</body>
+</html>
