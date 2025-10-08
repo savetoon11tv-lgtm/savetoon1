@@ -113,12 +113,92 @@
         .loaded #loading-progress::after {
             width: 100%;
         }
+        /* --- THÊM CSS CHO NÚT KHỞI ĐỘNG MỚI --- */
+#loading-screen {
+    /* Đảm bảo loading-screen luôn ở trên cùng */
+    display: flex; /* Giữ nguyên flex để căn giữa mọi thứ */
+    flex-direction: column; /* Căn cột */
+}
+
+#entry-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    position: absolute; /* Bao phủ toàn bộ loading-screen */
+    top: 0;
+    left: 0;
+    z-index: 10000; /* Cao hơn thanh progress */
+    background-color: #000000;
+    transition: opacity 0.5s ease;
+}
+
+#entry-container.hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none; /* Rất quan trọng: cho phép click xuyên qua */
+}
+
+#startButton {
+    background: none;
+    border: 2px solid #00ffcc;
+    color: #00ffcc;
+    padding: 15px 30px;
+    font-size: 3vh;
+    font-family: monospace;
+    letter-spacing: 3px;
+    cursor: pointer;
+    box-shadow: 0 0 15px #00ffcc, inset 0 0 15px #00ffcc;
+    text-shadow: 0 0 5px #00ffcc;
+    transition: all 0.3s ease;
+    animation: pulse 1.5s infinite alternate; /* Hiệu ứng nhấp nháy */
+}
+
+#startButton:hover {
+    background-color: #00ffcc22; /* Màu nền mờ khi hover */
+    box-shadow: 0 0 25px #00ffcc, inset 0 0 25px #00ffcc;
+}
+
+@keyframes pulse {
+    from { opacity: 0.8; }
+    to { opacity: 1.0; }
+}
+
+/* Ẩn thanh tiến trình và loading-text ban đầu để nút xuất hiện trước */
+#loading-text, #loading-progress {
+    opacity: 0;
+    transition: opacity 0.5s ease;
+}
+
+/* Hiển thị thanh tiến trình sau khi nút được click */
+#loading-screen.progress-visible #loading-text,
+#loading-screen.progress-visible #loading-progress {
+    opacity: 1;
+}
+
+/* SỬA LẠI CSS ĐỂ THANH PROGRESS KHÔNG BỊ LỖI LÚC CHẠY */
+#loading-progress::after {
+    /* Đảm bảo thanh tiến trình không bắt đầu chạy trước khi nút được click */
+    transition: none; 
+}
+.loaded #loading-progress::after {
+    /* Kích hoạt lại transition khi lớp 'loaded' được thêm vào */
+    transition: width 1.5s ease-out; 
+}
+/* --- KẾT THÚC THÊM CSS --- */
         /* --- KẾT THÚC LOADING CSS --- */
 
     </style>
 </head>
 <body>
     <div id="loading-screen">
+        <div id="entry-container">
+            <button id="startButton">
+                <span class="text">KHỞI ĐỘNG HỆ THỐNG GALAXY</span>
+                <span class="icon">✨</span>
+            </button>
+        </div>
         <div id="loading-text">INITIALIZING GALAXY SYSTEMS...</div>
         <div id="loading-progress"></div>
     </div>
@@ -460,6 +540,36 @@
             'iamge/image5.jpg', 'iamge/image6.jpg', 'iamge/image7.jpg', 'iamge/image8.jpg'
         ];
         const interactivePlanets = [];
+        // MÃ BỔ SUNG: Định nghĩa màu phát sáng (Emissive Color) và cường độ (Intensity)
+const PLANET_GLOW_DATA = [
+    { color: 0x00A0FF, intensity: 1.5 }, // Xanh lam (Nhẹ) - Ảnh 1
+    { color: 0xFF00FF, intensity: 1.0 }, // Hồng/Tím (Rất nhẹ) - Ảnh 2
+    { color: 0xFFD700, intensity: 2.0 }, // Vàng (Sáng vừa) - Ảnh 3
+    { color: 0x00FF80, intensity: 1.3 }, // Xanh lá mạ (Nhẹ) - Ảnh 4
+    { color: 0xFF5733, intensity: 1.8 }, // Cam Đỏ (Vừa) - Ảnh 5
+    { color: 0x8A2BE2, intensity: 1.1 }, // Tím Xanh (Rất nhẹ) - Ảnh 6
+    { color: 0xFFFFFF, intensity: 0.8 }, // Trắng (Rất nhẹ) - Ảnh 7
+    { color: 0xDC143C, intensity: 2.2 }  // Đỏ Thẫm (Hơi sáng) - Ảnh 8
+];
+// MÃ BỔ SUNG: Shader cho hào quang/ánh sáng lan tỏa
+const auraVertexShader = `
+    varying vec3 vNormal;
+    void main() {
+        vNormal = normalize( normalMatrix * normal );
+        gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+    }
+`;
+
+const auraFragmentShader = `
+    uniform vec3 glowColor;
+    uniform float coefficient;
+    uniform float power;
+    varying vec3 vNormal;
+    void main() {
+        float intensity = pow( coefficient - dot(vNormal, vec3(0.0, 0.0, 1.0)), power );
+        gl_FragColor = vec4( glowColor, 1.0 ) * intensity;
+    }
+`;
         
         // GIÁ TRỊ MỚI: Định nghĩa quỹ đạo
         const ORBIT_RADIUS = 60; // Bán kính quỹ đạo lớn
@@ -482,9 +592,13 @@
         const loadingScreen = document.getElementById('loading-screen');
         let loadedCount = 0; // Biến đếm số lượng tài nguyên đã tải
         const totalResources = IMAGE_FILES.length;
+        // THÊM BIẾN TRẠNG THÁI VÀ LẤY PHẦN TỬ MỚI (MÃ BỔ SUNG)
+        let startButtonClicked = false; 
+        const startButton = document.getElementById('startButton');
+        const entryContainer = document.getElementById('entry-container');
+        const loadingText = document.getElementById('loading-text');
 
-
-        // HÀM CHẠY SAU KHI TẤT CẢ TÀI NGUYÊN ĐÃ TẢI XONG
+        // HÀM CHẠY SAU KHI TẤT CẢ TÀI NGUYÊN ĐÃ TẢI XONG     
         function onLoadingComplete() {
             // Kích hoạt hoạt ảnh tiến trình (thanh bar chạy đến 100%)
             loadingScreen.classList.add('loaded');
@@ -504,49 +618,90 @@
 
 
         IMAGE_FILES.forEach((file, index) => {
-            
             const geometry = new THREE.SphereGeometry(PLANET_INTERACTIVE_SIZE, 32, 32);
-            
-            // TẠO MATERIAL BẰNG MÀU TẠM THỜI
-            const material = new THREE.MeshLambertMaterial({ 
-                color: 0x444444, // Màu xám tạm thời
-                transparent: true,
-                emissive: new THREE.Color(0x8888ff), 
-                emissiveIntensity: 3.5, 
-                blending: THREE.AdditiveBlending
-            });
+
+    // LẤY DỮ LIỆU PHÁT SÁNG CHO HÀNH TINH HIỆN TẠI
+    const glow = PLANET_GLOW_DATA[index];
+    
+    // TẠO MATERIAL VỚI MÀU PHÁT SÁNG VÀ CƯỜNG ĐỘ RIÊNG BIỆT
+    const material = new THREE.MeshLambertMaterial({ 
+        color: 0xFFFFFF, // Màu xám tạm thời
+        transparent: true,
+        // SỬ DỤNG DỮ LIỆU MỚI TẠI ĐÂY:
+        emissive: new THREE.Color(glow.color), // Màu phát sáng riêng
+        emissiveIntensity: glow.intensity,     // Cường độ phát sáng (Đã giảm nhẹ từ 3.5)
+        blending: THREE.AdditiveBlending
+    });       
             const planet = new THREE.Mesh(geometry, material);
 
-            // BẮT ĐẦU LOAD TEXTURE
-            // Kỹ thuật Cache Busting
-            const fileWithCacheBust = file + '?v=' + Date.now();
+            // 2. TẠO HÀO QUANG (AURA) BẰNG SHADER
+    const auraGeometry = new THREE.SphereGeometry(PLANET_INTERACTIVE_SIZE * 1.5, 32, 32); // Lớn hơn 1.2 lần
+    const auraMaterial = new THREE.ShaderMaterial({
+        uniforms: {
+            glowColor: { value: new THREE.Color(glow.color) }, 
+        coefficient: { value: 0.1 }, // GIẢM: Làm hào quang mỏng và ít sáng hơn, tạo cảm giác mờ ảo
+        power: { value: 5.0 }      // TĂNG: Làm hào quang lan tỏa mềm mại hơn, không bị tập trung quá sắc nét
+        },
+        vertexShader: auraVertexShader,
+        fragmentShader: auraFragmentShader,
+        side: THREE.BackSide, 
+        blending: THREE.AdditiveBlending,
+        transparent: true,
+        depthWrite: false
+    });
+    const planetAura = new THREE.Mesh(auraGeometry, auraMaterial);
+    
+    // Gắn hào quang làm con của hành tinh chính để chúng di chuyển cùng nhau
+    planet.add(planetAura); 
+    
+    // Gán đường dẫn file gốc vào userData của hành tinh chính
+    planet.userData.imageSrc = file; 
 
-            textureLoader.load(fileWithCacheBust, (texture) => {
-                // CALLBACK KHI TẢI THÀNH CÔNG
-                texture.minFilter = THREE.LinearFilter;
-                texture.magFilter = THREE.LinearFilter;
-                
-                material.map = texture;
-                material.needsUpdate = true;
-                material.color.set(0xffffff);
-                
-                // Gán đường dẫn file gốc vào userData (cần thiết cho chức năng click)
-                planet.userData.imageSrc = file; 
+    // BẮT ĐẦU LOAD TEXTURE (CODE TẢI ẢNH CHÍNH XÁC)
+    const fileWithCacheBust = file + '?v=' + Date.now();
 
-                // LOGIC THEO DÕI TẢI XONG
-                loadedCount++; 
-                if (loadedCount === totalResources) {
-                    onLoadingComplete(); 
-                }
+    textureLoader.load(fileWithCacheBust, (texture) => {
+        // CALLBACK KHI TẢI THÀNH CÔNG
+        texture.minFilter = THREE.LinearFilter;
+        texture.magFilter = THREE.LinearFilter;
+        
+        material.map = texture;
+        material.needsUpdate = true;
+        
+        // LOGIC THEO DÕI TẢI XONG
+        loadedCount++; 
+        if (loadedCount === totalResources) {
+            if (startButtonClicked) { 
+                onLoadingComplete(); 
+            }
+        }
 
-            }, undefined, (error) => {
-                 // CALLBACK KHI TẢI THẤT BẠI (Rất quan trọng)
-                 console.error('Lỗi tải ảnh:', file, error); 
-                 loadedCount++; // Vẫn tăng biến đếm để chương trình không bị kẹt
-                 if (loadedCount === totalResources) {
-                    onLoadingComplete();
-                 }
-            });
+    }, undefined, (error) => {
+        // CALLBACK KHI TẢI THẤT BẠI
+        console.error('Lỗi tải ảnh:', file, error); 
+        loadedCount++;
+        if (loadedCount === totalResources) {
+            if (startButtonClicked) {
+                onLoadingComplete();
+            }
+        }
+    
+    
+    // Khởi tạo quỹ đạo ngẫu nhiên
+    planetOrbitData.push({
+        mesh: planet,
+        angle: Math.random() * Math.PI * 2, 
+        rotationX: Math.random() * Math.PI, 
+        rotationZ: Math.random() * Math.PI, 
+        radius: ORBIT_RADIUS + (Math.random() - 0.5) * 10, 
+        speed: ORBIT_SPEED_BASE * (1 + (Math.random() - 0.5) * 0.5),
+    });
+    
+    scene.add(planet); 
+    interactivePlanets.push(planet);
+});
+
+// Kết thúc khối code IMAGE_FILES.forEach ĐÃ SỬA LỖI
             
             // Khởi tạo quỹ đạo ngẫu nhiên
             planetOrbitData.push({
@@ -561,6 +716,30 @@
             scene.add(planet);
             interactivePlanets.push(planet);
         });
+// --- LOGIC XỬ LÝ NÚT KHỞI ĐỘNG HỆ THỐNG (MÃ CẦN BỔ SUNG) ---
+
+function handleStartButtonClick() {
+    // 1. ĐẶT TRẠNG THÁI ĐÃ CLICK VÀ BẬT NHẠC
+    startButtonClicked = true; // Mở khóa quá trình hoàn tất tải
+    document.dispatchEvent(new Event('click')); // Bật nhạc
+    
+    // 2. ẨN NÚT VÀ HIỆN THANH TIẾN TRÌNH
+    entryContainer.classList.add('hidden');
+    loadingScreen.classList.add('progress-visible'); // Hiển thị text và progress bar
+    
+    // 3. KIỂM TRA: Nếu tài nguyên đã tải xong, kích hoạt chuyển cảnh ngay
+    if (loadedCount === totalResources) {
+        onLoadingComplete();
+    }
+    
+    // Gỡ bỏ Listener sau khi đã click
+    startButton.removeEventListener('click', handleStartButtonClick);
+}
+
+// Gắn sự kiện cho nút
+startButton.addEventListener('click', handleStartButtonClick);
+
+// --- KẾT THÚC LOGIC NÚT KHỞI ĐỘNG ---
 
         // RAYCASTING VÀ XỬ LÝ CLICK
         const raycaster = new THREE.Raycaster();
