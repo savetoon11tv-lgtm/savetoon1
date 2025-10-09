@@ -564,10 +564,27 @@ const auraFragmentShader = `
     uniform vec3 glowColor;
     uniform float coefficient;
     uniform float power;
+    // MÃ BỔ SUNG: Uniforms sương mù
+    uniform vec3 fogColor;
+    uniform float fogNear;
+    uniform float fogFar;
+    
     varying vec3 vNormal;
+    
     void main() {
+        // 1. Tính toán cường độ hào quang
         float intensity = pow( coefficient - dot(vNormal, vec3(0.0, 0.0, 1.0)), power );
-        gl_FragColor = vec4( glowColor, 1.0 ) * intensity;
+        vec4 finalColor = vec4( glowColor, 1.0 ) * intensity;
+        
+        // 2. MÃ BỔ SUNG: Tính toán sương mù thủ công (tương tự THREE.LinearFog)
+        float depth = gl_FragCoord.z / gl_FragCoord.w;
+        float fogFactor = smoothstep( fogNear, fogFar, depth );
+        
+        // 3. Áp dụng sương mù vào màu cuối cùng
+        gl_FragColor = mix(finalColor, vec4(fogColor, finalColor.w), fogFactor);
+        
+        // 4. Giữ nguyên độ trong suốt (alpha)
+        gl_FragColor.a = finalColor.a;
     }
 `;
         
@@ -639,15 +656,21 @@ const auraFragmentShader = `
     const auraMaterial = new THREE.ShaderMaterial({
         uniforms: {
             glowColor: { value: new THREE.Color(glow.color) }, 
-        coefficient: { value: 0.1 }, // GIẢM: Làm hào quang mỏng và ít sáng hơn, tạo cảm giác mờ ảo
-        power: { value: 5.0 }      // TĂNG: Làm hào quang lan tỏa mềm mại hơn, không bị tập trung quá sắc nét
+        coefficient: { value: 10 }, // GIẢM: Làm hào quang mỏng và ít sáng hơn, tạo cảm giác mờ ảo
+        power: { value: 0.001 },      // TĂNG: Làm hào quang lan tỏa mềm mại hơn, không bị tập trung quá sắc nét
+        // MÃ BỔ SUNG: Uniforms cần thiết để tính toán sương mù thủ công
+        fogColor: { value: new THREE.Color(0x160016) }, // LẤY MÀU FOG_COLOR_VAL
+        fogNear: { value: 40 }, // LẤY TỪ scene.fog.near
+        fogFar: { value: 150 }  // LẤY TỪ scene.fog.far
         },
         vertexShader: auraVertexShader,
         fragmentShader: auraFragmentShader,
         side: THREE.BackSide, 
         blending: THREE.AdditiveBlending,
         transparent: true,
-        depthWrite: false
+        depthWrite: false,
+        fog: false
+      
     });
     const planetAura = new THREE.Mesh(auraGeometry, auraMaterial);
     
@@ -688,17 +711,7 @@ const auraFragmentShader = `
     
     
     // Khởi tạo quỹ đạo ngẫu nhiên
-    planetOrbitData.push({
-        mesh: planet,
-        angle: Math.random() * Math.PI * 2, 
-        rotationX: Math.random() * Math.PI, 
-        rotationZ: Math.random() * Math.PI, 
-        radius: ORBIT_RADIUS + (Math.random() - 0.5) * 10, 
-        speed: ORBIT_SPEED_BASE * (1 + (Math.random() - 0.5) * 0.5),
-    });
     
-    scene.add(planet); 
-    interactivePlanets.push(planet);
 });
 
 // Kết thúc khối code IMAGE_FILES.forEach ĐÃ SỬA LỖI
