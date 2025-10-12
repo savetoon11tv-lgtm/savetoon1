@@ -5,6 +5,7 @@
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dải Ngân Hà - Hành Tinh Tương Tác</title>
+    <link rel="icon" href="favicon.ico" type="image/x-icon"> 
 
     <style>
         @import "https://fonts.googleapis.com/css2?family=Megrim&display=swap";
@@ -352,6 +353,34 @@
         p_galaxy.rotation.z = 0.2;
         scene.add(p_galaxy);
         // --- KẾT THÚC DẢI NGÂN HÀ ---
+
+        // --- BỔ SUNG: TINH CẦU LÕI (CORE PLANET) ---
+const CORE_PLANET_SIZE = 8.0; // Kích thước của tinh cầu lõi
+const CORE_COLOR = 0x8A2BE2; // Màu Tím Xanh
+const CORE_EMISSIVE_INTENSITY = 3.5; // Cường độ phát sáng
+
+// 1. Tạo hình học
+const coreGeometry = new THREE.SphereGeometry(CORE_PLANET_SIZE, 32, 32);
+
+// 2. Tạo vật liệu phát sáng nhẹ
+const coreMaterial = new THREE.MeshLambertMaterial({
+    color: CORE_COLOR,
+    emissive: new THREE.Color(CORE_COLOR),
+    emissiveIntensity: CORE_EMISSIVE_INTENSITY,
+    blending: THREE.AdditiveBlending
+});
+
+// 3. Tạo Mesh và đặt ở trung tâm (0, 0, 0)
+const corePlanet = new THREE.Mesh(coreGeometry, coreMaterial);
+
+// 4. Thêm vào scene
+scene.add(corePlanet);
+
+// 5. Thêm hiệu ứng tự xoay nhẹ (optional)
+corePlanet.rotation.x = Math.random() * Math.PI;
+corePlanet.rotation.y = Math.random() * Math.PI;
+// --- KẾT THÚC BỔ SUNG: TINH CẦU LÕI ---
+
 
         // --- HÀNH TINH NHỎ LƠ LỬNG (Hình tròn) ---
         const NUM_SMALL_PLANETS = 300000;
@@ -804,6 +833,7 @@ startButton.addEventListener('click', handleStartButtonClick);
             
             const delta = clock.getDelta(); 
             let t = clock.getElapsedTime() * 0.5;
+            corePlanet.rotation.y += 0.005; // Tốc độ xoay chậm
 
             // Dải Ngân Hà
             let rotationSpeedFactor = 1.0;
