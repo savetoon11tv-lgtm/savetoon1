@@ -282,7 +282,7 @@
     <script type="module">
         import * as THREE from "https://cdn.skypack.dev/three@0.136.0";
         import { OrbitControls } from "https://cdn.skypack.dev/three@0.136.0/examples/jsm/controls/OrbitControls";
-
+        
         // CÀI ĐẶT CƠ BẢN SCENE, FOG, CAMERA, RENDERER  
         let scene = new THREE.Scene();
         const FOG_COLOR_VAL = 0x160016;
@@ -310,6 +310,59 @@
             time: { value: 0 },
             PI2: { value: Math.PI * 2 }
         }
+             // 🌟 VỊ TRÍ CHÈN CODE SHADER MỚI CHO AURORA 🌟
+const auroraVertexShader = `
+    uniform float time;
+    uniform float speed;
+    attribute float randomOffset;
+    varying vec2 vUv;
+    varying float vNoise;
+
+    // Hàm tạo nhiễu đơn giản (nên thay bằng Perlin/Simplex nếu có)
+    float hash(float n) { return fract(sin(n) * 43758.5453); }
+
+    void main() {
+        vUv = uv;
+        
+        // 1. Tính toán nhiễu theo X và thời gian
+        float noise = sin(position.x * 0.1 + time * speed) * cos(position.z * 0.1 + time * speed * 0.5) * 2.0; 
+        
+        // 2. Thêm độ ngẫu nhiên để làm mềm sóng
+        noise += hash(position.x + position.z) * 0.5;
+        
+        vNoise = noise;
+        
+        // 3. Thay đổi vị trí Y (cao độ) của đỉnh
+        vec3 newPosition = position;
+        newPosition.y += noise * (1.0 + randomOffset * 0.5); 
+        
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(newPosition, 1.0);
+    }
+`;
+
+const auroraFragmentShader = `
+    uniform vec3 auroraColor;
+    uniform float opacityFactor;
+    varying vec2 vUv;
+    varying float vNoise;
+
+    void main() {
+        // Màu cơ sở và điều chỉnh cường độ theo độ cao sóng (vNoise)
+        float intensity = abs(vNoise) * 0.2 + 0.1; // Độ sáng tập trung ở đỉnh sóng
+        float alpha = intensity * opacityFactor * smoothstep(-1.0, 1.0, vNoise); 
+        
+        // Tạo hiệu ứng gradient nhẹ theo Y (chiều cao)
+        float gradient = vUv.y;
+
+        // Trộn màu cơ sở với màu gradient
+        vec3 color = auroraColor * (1.0 + intensity * 2.0);
+
+        // Áp dụng màu cuối cùng (làm mờ ở rìa)
+        gl_FragColor = vec4(color, alpha * gradient);
+    }
+`;
+// KẾT THÚC CHÈN SHADER AURORA
+
         // CẢNH MỚI
         let skyScene = new THREE.Scene();
         skyScene.background = new THREE.Color(0x00001A); // Màu xanh đêm sâu thẳm
@@ -691,19 +744,102 @@ const skyLight = new THREE.DirectionalLight(0x00BFFF, 0.5); // Xanh băng
 skyLight.position.set(0, 50, 0);
 skyScene.add(skyLight);
 
+
 // 2. Tạo nền Aurora (Plane đơn giản)
 const auroraGeometry = new THREE.PlaneGeometry(AURORA_PLANE_SIZE, AURORA_PLANE_SIZE, 64, 64);
-const auroraMaterial = new THREE.MeshBasicMaterial({
-    color: AURORA_COLOR,
+// THÊM: Attribute ngẫu nhiên cho đỉnh để làm sóng tự nhiên hơn
+const randomOffsets = new Float32Array(auroraGeometry.attributes.position.count);
+for (let i = 0; i < randomOffsets.length; i++) {
+    randomOffsets[i] = Math.random();
+}
+auroraGeometry.setAttribute('randomOffset', new THREE.BufferAttribute(randomOffsets, 1));
+
+
+const auroraMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+        time: gu.time,
+        speed: { value: 0.5 }, // Tốc độ sóng cuộn
+        auroraColor: { value: new THREE.Color(AURORA_COLOR) }, // Xanh lục neon
+        opacityFactor: { value: 0.25 }, // Cường độ trong suốt
+    },
+    vertexShader: auroraVertexShader,
+    fragmentShader: auroraFragmentShader,
     transparent: true,
-    opacity: 0.15, // Tăng nhẹ opacity
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
+    depthWrite: false, // Quan trọng: Để không ảnh hưởng đến các đối tượng khác
 });
+
 const auroraPlane = new THREE.Mesh(auroraGeometry, auroraMaterial);
 auroraPlane.rotation.x = -Math.PI / 2; // Xoay nằm ngang
 auroraPlane.position.y = -30;
 skyScene.add(auroraPlane);
+
+// 🌟 VỊ TRÍ CHÈN CODE STARFIELD MỚI 🌟
+// 4. Tạo Starfield cho SKY SCENE
+const STAR_COUNT = 5000;
+const STAR_RADIUS = 300; // Bán kính lớn
+const starPositions = new Float32Array(STAR_COUNT * 3);
+const starSizes = new Float32Array(STAR_COUNT);
+const starColors = new Float32Array(STAR_COUNT * 3);
+
+for (let i = 0; i < STAR_COUNT; i++) {
+    // Phân bố ngẫu nhiên trong một khối lớn
+    starPositions[i * 3] = (Math.random() - 0.5) * STAR_RADIUS * 2;
+    starPositions[i * 3 + 1] = (Math.random() - 0.5) * STAR_RADIUS * 2;
+    starPositions[i * 3 + 2] = (Math.random() - 0.5) * STAR_RADIUS * 2;
+    
+    starSizes[i] = Math.random() * 0.8 + 0.5; 
+    
+    // Màu xanh lạnh (0.6, 0.8, 1.0)
+    let brightness = Math.random() * 0.5 + 0.5;
+    starColors[i * 3] = 0.6 * brightness;
+    starColors[i * 3 + 1] = 0.8 * brightness;
+    starColors[i * 3 + 2] = 1.0 * brightness;
+}
+
+const starGeometry = new THREE.BufferGeometry();
+starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+starGeometry.setAttribute('size', new THREE.BufferAttribute(starSizes, 1));
+starGeometry.setAttribute('customColor', new THREE.BufferAttribute(starColors, 3));
+
+// Sử dụng Shader đơn giản (tái sử dụng từ Small Planets hoặc Comets)
+const starMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+        time: gu.time,
+        color: { value: new THREE.Color(0xFFFFFF) }
+    },
+    // Vertex Shader đơn giản (không chuyển động, chỉ tính PointSize)
+    vertexShader: `
+        attribute float size;
+        attribute vec3 customColor;
+        varying vec4 vColor;
+        void main() {
+            vColor = vec4(customColor, 1.0);
+            vec4 mvPosition = modelViewMatrix * vec4( position, 1.0 );
+            // PointSize cố định hoặc dựa trên độ sâu
+            gl_PointSize = size * ( 300.0 / -mvPosition.z );
+            gl_Position = projectionMatrix * mvPosition;
+        }
+    `,
+    // Fragment Shader đơn giản (hình tròn, màu)
+    fragmentShader: `
+        varying vec4 vColor;
+        void main() {
+            float r = length(gl_PointCoord - 0.5);
+            float alpha = smoothstep(0.5, 0.0, r);
+            gl_FragColor = vec4( vColor.rgb * 1.5, vColor.a * alpha ); // Tăng cường độ sáng
+        }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthTest: false,
+    vertexColors: true
+});
+
+const starField = new THREE.Points(starGeometry, starMaterial);
+skyScene.add(starField);
+// KẾT THÚC CHÈN STARFIELD
 
 // 3. Hành tinh SKY tương tác
 const NUM_SKY_PLANETS = 3; 
@@ -956,6 +1092,7 @@ const auraFragmentShader = `
     }
 `;
         
+
         // GIÁ TRỊ MỚI: Định nghĩa quỹ đạo
         const ORBIT_RADIUS = 60; // Bán kính quỹ đạo lớn
         const ORBIT_SPEED_BASE = 0.05; // Tốc độ quay cơ sở
@@ -1361,6 +1498,8 @@ function loadSkyScene() {
         
             // Xoay mặt phẳng Aurora nhẹ
             auroraPlane.rotation.z += 0.0005;
+            // 🌟 THÊM: Cập nhật uniform time cho shader Aurora 🌟
+            auroraPlane.material.uniforms.time.value = t * 0.5; // Điều chỉnh tốc độ
         
             // Cập nhật vị trí các hành tinh trong cảnh SKY (Xoay nhẹ)
             skyOrbitData.forEach(data => {
