@@ -6,10 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dải Ngân Hà - Hành Tinh Tương Tác</title>
     <link rel="icon" href="favicon.ico" type="image/x-icon"> 
-
+    <link href="https://fonts.googleapis.com/css2?family=Megrim&display=swap" rel="stylesheet">
     <style>
-        @import "https://fonts.googleapis.com/css2?family=Megrim&display=swap";
-
         body {
             overflow: hidden;
             margin: 0;
@@ -68,6 +66,51 @@
             font-family: sans-serif;
             z-index: 1001;
         }
+        /* 🌟 VỊ TRÍ CHÈN CODE CHO MENU MỚI 🌟 */
+
+        /* --- CSS BỔ SUNG CHO MENU LÕI TINH CẦU --- */
+        #planetMenu {
+            background-color: #160016;
+            border: 3px solid #00ffcc;
+            padding: 30px;
+            box-shadow: 0 0 20px rgba(0, 255, 204, 0.5), inset 0 0 10px rgba(0, 255, 204, 0.3);
+            text-align: center;
+            border-radius: 10px;
+            display: none; /* ẨN MẶC ĐỊNH */
+            max-width: 300px;
+            width: 100%;
+        }
+
+        #planetMenu h2 {
+            font-family: monospace;
+            color: #00ffcc;
+            margin-bottom: 25px;
+            font-size: 3vh;
+            letter-spacing: 2px;
+        }
+
+        .menu-item {
+            display: block;
+            width: 250px;
+            padding: 15px;
+            margin: 15px auto;
+            background: none;
+            border: 2px solid #c0f;
+            color: #fc0;
+            font-family: Megrim, cursive;
+            font-size: 3.5vh;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-shadow: 0 0 5px #c0f;
+        }
+
+        .menu-item:hover {
+            background-color: #c0f3;
+            box-shadow: 0 0 15px #fc0, inset 0 0 5px #c0f;
+            color: white;
+        }
+        /* --- KẾT THÚC BỔ SUNG CSS MENU --- */
+
 
         /* --- CSS CHO MÀN HÌNH LOADING --- */
         #loading-screen {
@@ -115,11 +158,11 @@
             width: 100%;
         }
         /* --- THÊM CSS CHO NÚT KHỞI ĐỘNG MỚI --- */
-#loading-screen {
-    /* Đảm bảo loading-screen luôn ở trên cùng */
-    display: flex; /* Giữ nguyên flex để căn giữa mọi thứ */
-    flex-direction: column; /* Căn cột */
-}
+    #loading-screen {
+            /* Đảm bảo loading-screen luôn ở trên cùng */
+            display: flex; /* Giữ nguyên flex để căn giữa mọi thứ */
+            flex-direction: column; /* Căn cột */
+}   
 
 #entry-container {
     display: flex;
@@ -205,9 +248,34 @@
     </div>
     
     <div id="word">Minh_Thùy_cute</div>
-
-    <div id="imageOverlay">
+    <button id="backToGalaxyButton" style="
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background-color: rgba(204, 0, 255, 0.2); /* Neon Purple translucent */
+        color: #00ffcc;
+        border: 2px solid #00ffcc;
+        padding: 10px 20px;
+        font-family: monospace;
+        font-size: 2vh;
+        cursor: pointer;
+        z-index: 20; /* Đảm bảo nút nằm trên mọi thứ */
+        display: none; /* ẨN MẶC ĐỊNH */
+        box-shadow: 0 0 10px #00ffcc;
+        transition: background-color 0.3s;
+    ">
+        << QUAY LẠI GALAXY >>
+    </button>
+    <div id="imageOverlay"> 
         <img id="overlayImage" src="" alt="Displayed Image">
+
+        <div id="planetMenu">
+            <h2>CHỌN HỆ THỐNG:</h2>
+            <button class="menu-item" data-scene="sky">SKY</button>
+            <button class="menu-item" data-scene="ocean">OCEAN</button>
+            <button class="menu-item" data-scene="ground">GROUND</button>
+        </div>
+
         <span id="closeButton">&times;</span>
     </div>
 
@@ -215,7 +283,7 @@
         import * as THREE from "https://cdn.skypack.dev/three@0.136.0";
         import { OrbitControls } from "https://cdn.skypack.dev/three@0.136.0/examples/jsm/controls/OrbitControls";
 
-        // CÀI ĐẶT CƠ BẢN SCENE, FOG, CAMERA, RENDERER
+        // CÀI ĐẶT CƠ BẢN SCENE, FOG, CAMERA, RENDERER  
         let scene = new THREE.Scene();
         const FOG_COLOR_VAL = 0x160016;
         const FOG_COLOR = new THREE.Color(FOG_COLOR_VAL);
@@ -242,6 +310,241 @@
             time: { value: 0 },
             PI2: { value: Math.PI * 2 }
         }
+        // CẢNH MỚI
+        let skyScene = new THREE.Scene();
+        skyScene.background = new THREE.Color(0x00001A); // Màu xanh đêm sâu thẳm
+        let currentScene = scene; // Biến theo dõi cảnh hiện tại (Mặc định là scene ban đầu)
+        // DÒNG KHOẢNG 428 (Sau skyScene)
+        // CẢNH MỚI
+        // Thêm Scene cho Ocean
+        let oceanScene = new THREE.Scene();
+        const OCEAN_FOG_COLOR = 0x001133;
+        oceanScene.background = new THREE.Color(OCEAN_FOG_COLOR);
+        oceanScene.fog = new THREE.Fog(OCEAN_FOG_COLOR, 1, 100); // Sương mù đậm đặc
+
+        // Khối code Ocean
+        const BUBBLE_COUNT = 50000;
+        let oceanParticles = null;
+
+        /* 🌟 VỊ TRÍ CHÈN CODE groundScene BẮT ĐẦU TỪ ĐÂY 🌟 */
+
+        // Thêm Scene cho Ground
+        let groundScene = new THREE.Scene();
+        const GROUND_COLOR = 0x554433; // Màu nâu đất
+        groundScene.background = new THREE.Color(GROUND_COLOR);
+        // Sương mù nhẹ nhàng trên mặt đất, làm mờ các vật thể xa
+        groundScene.fog = new THREE.Fog(GROUND_COLOR, 10, 150); 
+
+        // Biến kiểm tra Ground đã được thiết lập chưa (Đảm bảo setup chỉ chạy 1 lần)
+        let isGroundSetup = false; 
+
+        /* 🌟 VỊ TRÍ CHÈN CODE groundScene KẾT THÚC 🌟 */
+
+        // ----------------------------------------------------
+        // 🌟 HÀM TẠO OCEAN (CHỈ CHẠY MỘT LẦN)
+        // ----------------------------------------------------
+        function setupOceanScene() {
+        if (oceanParticles) return; // Đã setup
+
+        // 1. Tạo Nền Đáy biển (Sử dụng Plane)
+        const floorGeometry = new THREE.PlaneGeometry(500, 500, 10, 10);
+        const floorMaterial = new THREE.MeshLambertMaterial({
+            color: 0x0A0A1F, 
+            side: THREE.DoubleSide
+        });
+        const floor = new THREE.Mesh(floorGeometry, floorMaterial);
+        floor.rotation.x = -Math.PI / 2;
+        floor.position.y = -50;
+        oceanScene.add(floor);
+
+        // 2. Tạo Bọt biển (Particles)
+        const positions = new Float32Array(BUBBLE_COUNT * 3);
+        const sizes = new Float32Array(BUBBLE_COUNT);
+        const offset = new Float32Array(BUBBLE_COUNT);
+
+        for (let i = 0; i < BUBBLE_COUNT; i++) {
+            // Vị trí ngẫu nhiên trong khối nước (giới hạn chiều cao)
+            positions[i * 3] = (Math.random() - 0.5) * 100;
+            positions[i * 3 + 1] = Math.random() * 80 - 40; // Từ -40 đến 40
+            positions[i * 3 + 2] = (Math.random() - 0.5) * 100;
+            
+            sizes[i] = Math.random() * 0.5 + 0.1;
+            offset[i] = Math.random() * Math.PI * 2;
+        }
+
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+        geometry.setAttribute('offset', new THREE.BufferAttribute(offset, 1));
+
+        const material = new THREE.ShaderMaterial({
+            uniforms: {
+                time: gu.time,
+                color: { value: new THREE.Color(0x88EEFF) }, // Bọt biển màu xanh nhạt
+                size: { value: 1.0 }
+            },
+            vertexShader: `
+                uniform float time;
+                attribute float size;
+                attribute float offset;
+                varying vec3 vColor;
+                
+                void main() {
+                    vColor = vec3(1.0, 1.0, 1.0); // Màu trắng cho bọt biển
+                    vec3 newPosition = position;
+                    // Chuyển động nổi lên chậm và dao động nhẹ (mô phỏng bọt biển)
+                    newPosition.y += mod(time * 0.5 + offset * 0.1, 80.0); 
+                    newPosition.x += sin(time * 0.2 + offset) * 1.0;
+                    newPosition.z += cos(time * 0.2 + offset) * 1.0;
+
+                    vec4 mvPosition = modelViewMatrix * vec4( newPosition, 1.0 );
+                    gl_PointSize = size * ( 300.0 / -mvPosition.z );
+                    gl_Position = projectionMatrix * mvPosition;
+                }
+            `,
+            fragmentShader: `
+                uniform vec3 color;
+                varying vec3 vColor;
+                void main() {
+                    float r = 0.0, alpha = 1.0;
+                    vec2 center = gl_PointCoord - 0.5;
+                    r = length(center);
+                    alpha = smoothstep(0.5, 0.0, r);
+                    // Giảm opacity khi ở xa để mô phỏng sự tan biến của bọt
+                    gl_FragColor = vec4( color, alpha * 0.5 ); 
+                }
+            `,
+            transparent: true,
+            blending: THREE.AdditiveBlending,
+            depthTest: false,
+        });
+
+        oceanParticles = new THREE.Points(geometry, material);
+        oceanScene.add(oceanParticles);
+    }
+    // ----------------------------------------------------
+    // ----------------------------------------------------
+    // 🌟 HÀM TẠO GROUND (CHỈ CHẠY MỘT LẦN) 🌟
+    // ----------------------------------------------------
+    function setupGroundScene() {
+        if (isGroundSetup) return; 
+
+        // 1. Ánh sáng: Mô phỏng hoàng hôn
+        const light = new THREE.DirectionalLight(0xFFB060, 1.5); // Màu cam ấm
+        light.position.set(50, 50, 50);
+        groundScene.add(light);
+
+        const ambient = new THREE.AmbientLight(0x443322, 0.5); 
+        groundScene.add(ambient);
+
+        // 2. Địa hình (Ground Plane)
+        const groundGeometry = new THREE.PlaneGeometry(300, 300, 64, 64);
+        const groundMaterial = new THREE.MeshLambertMaterial({
+            color: 0x334422, 
+            side: THREE.DoubleSide
+        });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2; 
+        ground.position.y = 0; 
+        groundScene.add(ground);
+
+        // 3. Cây cỏ/Đá đơn giản (Instanced Mesh)
+        const TREE_COUNT = 500;
+        const treeGeometry = new THREE.ConeGeometry(1, 3, 4); 
+        const treeMaterial = new THREE.MeshLambertMaterial({ color: 0x006400 });
+
+        const mesh = new THREE.InstancedMesh(treeGeometry, treeMaterial, TREE_COUNT);
+        const dummy = new THREE.Object3D();
+
+        for (let i = 0; i < TREE_COUNT; i++) {
+            let x = (Math.random() - 0.5) * 200;
+            let z = (Math.random() - 0.5) * 200;
+            let y = Math.sin(x * 0.1) * Math.cos(z * 0.1) * 2.0; 
+            
+            dummy.position.set(x, y + 1.5, z); 
+            dummy.rotation.y = Math.random() * Math.PI * 2;
+            dummy.scale.setScalar(Math.random() * 0.5 + 0.5); 
+            dummy.updateMatrix();
+            mesh.setMatrixAt(i, dummy.matrix);
+        }
+        
+        mesh.instanceMatrix.needsUpdate = true;
+        groundScene.add(mesh);
+        
+        // 4. Hành tinh tương tác Ground
+        const groundPlanetGeometry = new THREE.SphereGeometry(6.0, 32, 32);
+        const groundPlanetMaterial = new THREE.MeshLambertMaterial({
+            color: 0x66FF66, 
+            emissive: new THREE.Color(0x66FF66),
+            emissiveIntensity: 2.5,
+            blending: THREE.AdditiveBlending
+        });
+        const groundPlanet = new THREE.Mesh(groundPlanetGeometry, groundPlanetMaterial);
+        groundPlanet.position.set(0, 5, 0); 
+        
+        groundPlanet.userData.imageSrc = IMAGE_FILES[7]; 
+        groundScene.add(groundPlanet);
+        interactivePlanets.push(groundPlanet); 
+
+        // Đặt cờ đã setup
+        isGroundSetup = true;
+    }
+    // ----------------------------------------------------
+    
+    /* 🌟 VỊ TRÍ CHÈN HÀM setupGroundScene() KẾT THÚC 🌟 */
+
+    // Thêm hàm chuyển cảnh Ocean
+    function loadOceanScene() {
+        setupOceanScene(); // Đảm bảo setup Ocean trước khi chuyển
+
+        if (currentScene !== oceanScene) {
+            currentScene = oceanScene;
+            camera.position.set(0, 0, 10); // Đặt camera gần hơn, chìm trong sương mù
+            controls.target.set(0, 0, 0); 
+            controls.enabled = true;
+        }
+            // HIỆN nút BACK khi ở OCEAN
+            backButton.style.display = 'block'; 
+    }
+            // HÀM CHUYỂN SANG CẢNH GROUND (CHÈN VÀO ĐÂY)
+            function loadGroundScene() {
+            setupGroundScene(); // Đảm bảo setup Ground trước khi chuyển
+
+            if (currentScene !== groundScene) {
+            currentScene = groundScene;
+             // Đặt camera ở vị trí thích hợp cho cảnh mặt đất (hơi cao và xa)
+            camera.position.set(0, 10, 50); 
+            controls.target.set(0, 0, 0); 
+            controls.enabled = true;
+            }
+            // HIỆN nút BACK khi ở GROUND
+            backButton.style.display = 'block'; 
+}
+
+            const skyOrbitData = []; // Mảng chứa dữ liệu quỹ đạo của hành tinh trong cảnh SKY
+            const AURORA_COLOR = 0x00FF80; // Xanh lục neon
+            const AURORA_PLANE_SIZE = 500;
+
+            const interactivePlanets = [];
+            // ✨ KHỐI HÀNH TINH BẮT MẮT, QUAY VÀ TƯƠNG TÁC ✨
+            const textureLoader = new THREE.TextureLoader();
+            // SỬ DỤNG ĐƯỜNG DẪN CHÍNH XÁC: 'iamge/imageN.jpg'
+            const IMAGE_FILES = [
+                'iamge/image1.jpg', 'iamge/image2.jpg', 'iamge/image3.jpg', 'iamge/image4.jpg',
+                'iamge/image5.jpg', 'iamge/image6.jpg', 'iamge/image7.jpg', 'iamge/image8.jpg'
+            ];
+            
+            // MÃ BỔ SUNG: Định nghĩa màu phát sáng (Emissive Color) và cường độ (Intensity)
+            const PLANET_GLOW_DATA = [
+            { color: 0x00A0FF, intensity: 1.5 }, // Xanh lam (Nhẹ) - Ảnh 1
+            { color: 0xFF00FF, intensity: 1.0 }, // Hồng/Tím (Rất nhẹ) - Ảnh 2
+            { color: 0xFFD700, intensity: 2.0 }, // Vàng (Sáng vừa) - Ảnh 3
+            { color: 0x00FF80, intensity: 1.3 }, // Xanh lá mạ (Nhẹ) - Ảnh 4
+            { color: 0xFF5733, intensity: 1.8 }, // Cam Đỏ (Vừa) - Ảnh 5
+            { color: 0x8A2BE2, intensity: 1.1 }, // Tím Xanh (Rất nhẹ) - Ảnh 6
+            { color: 0xFFFFFF, intensity: 0.8 }, // Trắng (Rất nhẹ) - Ảnh 7
+            { color: 0xDC143C, intensity: 2.2 }  // Đỏ Thẫm (Hơi sáng) - Ảnh 8
+            ];
 
         // --- DẢI NGÂN HÀ (Hình trái tim) ---
         let sizes_galaxy = [];
@@ -381,6 +684,60 @@ corePlanet.rotation.x = Math.random() * Math.PI;
 corePlanet.rotation.y = Math.random() * Math.PI;
 // --- KẾT THÚC BỔ SUNG: TINH CẦU LÕI ---
 
+// --- XÂY DỰNG CẢNH SKY: THIÊN HÀ BẮC CỰC QUANG ---
+
+// 1. Ánh sáng: Bổ sung ánh sáng định hướng lạnh (Directional Light)
+const skyLight = new THREE.DirectionalLight(0x00BFFF, 0.5); // Xanh băng
+skyLight.position.set(0, 50, 0);
+skyScene.add(skyLight);
+
+// 2. Tạo nền Aurora (Plane đơn giản)
+const auroraGeometry = new THREE.PlaneGeometry(AURORA_PLANE_SIZE, AURORA_PLANE_SIZE, 64, 64);
+const auroraMaterial = new THREE.MeshBasicMaterial({
+    color: AURORA_COLOR,
+    transparent: true,
+    opacity: 0.15, // Tăng nhẹ opacity
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+});
+const auroraPlane = new THREE.Mesh(auroraGeometry, auroraMaterial);
+auroraPlane.rotation.x = -Math.PI / 2; // Xoay nằm ngang
+auroraPlane.position.y = -30;
+skyScene.add(auroraPlane);
+
+// 3. Hành tinh SKY tương tác
+const NUM_SKY_PLANETS = 3; 
+for (let i = 0; i < NUM_SKY_PLANETS; i++) {
+    const geometry = new THREE.SphereGeometry(3.0, 32, 32);
+    
+    // Màu phát sáng lạnh ngẫu nhiên
+    const color = new THREE.Color().setHSL(0.55 + Math.random() * 0.1, 1.0, 0.5);
+    const material = new THREE.MeshLambertMaterial({
+        color: color,
+        emissive: color,
+        emissiveIntensity: 1.5 + Math.random() * 0.5,
+        blending: THREE.AdditiveBlending
+    });
+    const planet = new THREE.Mesh(geometry, material);
+    
+    // Vị trí cố định (không quỹ đạo) trong cảnh SKY
+    const angle = Math.PI * 2 * (i / NUM_SKY_PLANETS);
+    const radius = 45;
+    planet.position.set(radius * Math.cos(angle), 10 + Math.sin(angle * 2) * 5, radius * Math.sin(angle));
+
+    // Gán ảnh (Sử dụng ảnh hiện có cho mục đích thử nghiệm)
+    planet.userData.imageSrc = IMAGE_FILES[i % IMAGE_FILES.length]; 
+    
+    skyScene.add(planet);
+    interactivePlanets.push(planet); // Vẫn thêm vào mảng tương tác chung
+    skyOrbitData.push({ 
+        mesh: planet, 
+        angle: angle, 
+        speed: 0.015 * (1 + (Math.random() - 0.5) * 0.5), // Tốc độ xoay chậm
+        radius: radius // Lưu lại bán kính
+    }); 
+}
+// --- KẾT THÚC XÂY DỰNG CẢNH SKY ---
 
         // --- HÀNH TINH NHỎ LƠ LỬNG (Hình tròn) ---
         const NUM_SMALL_PLANETS = 300000;
@@ -561,25 +918,7 @@ corePlanet.rotation.y = Math.random() * Math.PI;
         }
         // --- KẾT THÚC KHỐI VỆT SAO CHỔI ---
 
-        // ✨ KHỐI HÀNH TINH BẮT MẮT, QUAY VÀ TƯƠNG TÁC ✨
-        const textureLoader = new THREE.TextureLoader();
-        // SỬ DỤNG ĐƯỜNG DẪN CHÍNH XÁC: 'iamge/imageN.jpg'
-        const IMAGE_FILES = [
-            'iamge/image1.jpg', 'iamge/image2.jpg', 'iamge/image3.jpg', 'iamge/image4.jpg',
-            'iamge/image5.jpg', 'iamge/image6.jpg', 'iamge/image7.jpg', 'iamge/image8.jpg'
-        ];
-        const interactivePlanets = [];
-        // MÃ BỔ SUNG: Định nghĩa màu phát sáng (Emissive Color) và cường độ (Intensity)
-const PLANET_GLOW_DATA = [
-    { color: 0x00A0FF, intensity: 1.5 }, // Xanh lam (Nhẹ) - Ảnh 1
-    { color: 0xFF00FF, intensity: 1.0 }, // Hồng/Tím (Rất nhẹ) - Ảnh 2
-    { color: 0xFFD700, intensity: 2.0 }, // Vàng (Sáng vừa) - Ảnh 3
-    { color: 0x00FF80, intensity: 1.3 }, // Xanh lá mạ (Nhẹ) - Ảnh 4
-    { color: 0xFF5733, intensity: 1.8 }, // Cam Đỏ (Vừa) - Ảnh 5
-    { color: 0x8A2BE2, intensity: 1.1 }, // Tím Xanh (Rất nhẹ) - Ảnh 6
-    { color: 0xFFFFFF, intensity: 0.8 }, // Trắng (Rất nhẹ) - Ảnh 7
-    { color: 0xDC143C, intensity: 2.2 }  // Đỏ Thẫm (Hơi sáng) - Ảnh 8
-];
+        
 // MÃ BỔ SUNG: Shader cho hào quang/ánh sáng lan tỏa
 const auraVertexShader = `
     varying vec3 vNormal;
@@ -643,7 +982,11 @@ const auraFragmentShader = `
         const startButton = document.getElementById('startButton');
         const entryContainer = document.getElementById('entry-container');
         const loadingText = document.getElementById('loading-text');
+        // THÊM: Nút Quay Lại
+        const backButton = document.getElementById('backToGalaxyButton');
 
+        // 🌟 BỔ SUNG DÒNG NÀY 🌟
+        let isGalaxyReady = false; 
         // HÀM CHẠY SAU KHI TẤT CẢ TÀI NGUYÊN ĐÃ TẢI XONG     
         function onLoadingComplete() {
             // Kích hoạt hoạt ảnh tiến trình (thanh bar chạy đến 100%)
@@ -657,6 +1000,8 @@ const auraFragmentShader = `
                 // Loại bỏ màn hình loading khỏi DOM sau khi mờ dần
                 setTimeout(() => {
                     loadingScreen.remove();
+                    // 🌟 KÍCH HOẠT SỰ KIỆN CLICK Ở ĐÂY 🌟
+                    isGalaxyReady = true; 
                 }, 1000); // 1 giây sau khi mờ
                 
             }, 1500); // Đợi 1.5 giây sau khi thanh tiến trình đầy
@@ -677,7 +1022,8 @@ const auraFragmentShader = `
         emissive: new THREE.Color(glow.color), // Màu phát sáng riêng
         emissiveIntensity: glow.intensity,     // Cường độ phát sáng (Đã giảm nhẹ từ 3.5)
         blending: THREE.AdditiveBlending
-    });       
+    });  
+         
             const planet = new THREE.Mesh(geometry, material);
 
             // 2. TẠO HÀO QUANG (AURA) BẰNG SHADER
@@ -758,12 +1104,14 @@ const auraFragmentShader = `
             scene.add(planet);
             interactivePlanets.push(planet);
         });
+    
 // --- LOGIC XỬ LÝ NÚT KHỞI ĐỘNG HỆ THỐNG (MÃ CẦN BỔ SUNG) ---
 
 function handleStartButtonClick() {
     // 1. ĐẶT TRẠNG THÁI ĐÃ CLICK VÀ BẬT NHẠC
     startButtonClicked = true; // Mở khóa quá trình hoàn tất tải
-    document.dispatchEvent(new Event('click')); // Bật nhạc
+    // 🌟 BẰNG DÒNG NÀY (Để gọi trực tiếp hàm nhạc)
+    startAudio(); 
     
     // 2. ẨN NÚT VÀ HIỆN THANH TIẾN TRÌNH
     entryContainer.classList.add('hidden');
@@ -780,8 +1128,37 @@ function handleStartButtonClick() {
 
 // Gắn sự kiện cho nút
 startButton.addEventListener('click', handleStartButtonClick);
+// --- BỔ SUNG: Gắn sự kiện cho nút Quay lại Galaxy ---
+backButton.addEventListener('click', loadGalaxyScene); 
 
 // --- KẾT THÚC LOGIC NÚT KHỞI ĐỘNG ---
+
+// HÀM CHUYỂN VỀ CẢNH THIÊN HÀ CHÍNH
+function loadGalaxyScene() {
+    // Chỉ chuyển nếu chưa ở cảnh này
+    if (currentScene !== scene) {
+        currentScene = scene;
+        camera.position.set(0, 4, 21); // Đặt lại vị trí camera ban đầu
+        controls.target.set(0, 0, 0); 
+        controls.enabled = true;
+    }
+    // ẨN nút BACK khi ở GALAXY
+    backButton.style.display = 'none'; 
+}
+
+// HÀM CHUYỂN SANG CẢNH SKY
+function loadSkyScene() {
+    // Chỉ chuyển nếu chưa ở cảnh này
+    if (currentScene !== skyScene) {
+        currentScene = skyScene;
+        camera.position.set(0, 0, 80); // Vị trí camera thích hợp cho SKY
+        controls.target.set(0, 0, 0); 
+        controls.enabled = true;
+    }
+    // HIỆN nút BACK khi ở SKY
+    backButton.style.display = 'block'; 
+
+}
 
         // RAYCASTING VÀ XỬ LÝ CLICK
         const raycaster = new THREE.Raycaster();
@@ -789,35 +1166,80 @@ startButton.addEventListener('click', handleStartButtonClick);
         const imageOverlay = document.getElementById('imageOverlay');
         const overlayImage = document.getElementById('overlayImage');
         const closeButton = document.getElementById('closeButton');
+        // 🌟 THÊM KHAI BÁO BIẾN MENU VÀ BIẾN TRẠNG THÁI 🌟
+        const planetMenu = document.getElementById('planetMenu');
+        let lastClickedPlanet = null; 
 
         function onPointerClick(event) {
-            // LƯU Ý: Phải kiểm tra tồn tại của userData trước khi truy cập
+            // 🌟 THÊM KIỂM TRA ĐIỀU KIỆN MỚI 🌟
+            if (!isGalaxyReady) {
+            return;
+            }
+            // 🌟 THÊM KIỂM TRA NÀY 🌟
+            if (loadingScreen.style.opacity > 0) {
+            // Nếu màn hình loading chưa biến mất hoàn toàn, bỏ qua click
+            return; 
+            }
             if (imageOverlay.classList.contains('visible')) return;
 
-            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+    mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
 
-            raycaster.setFromCamera(mouse, camera);
+    raycaster.setFromCamera(mouse, camera);
 
-            const intersects = raycaster.intersectObjects(interactivePlanets);
+    // 1. KIỂM TRA LÕI TINH CẦU (HIỆN MENU)
+    // Core Planet không có trong interactivePlanets, nên ta kiểm tra riêng
+    if (currentScene === scene) {
+    const intersectsCore = raycaster.intersectObject(corePlanet); 
+    
+    if (intersectsCore.length > 0) {
+        lastClickedPlanet = corePlanet;
+        
+        // Ẩn ảnh (nếu đang hiển thị), hiện menu
+        overlayImage.style.display = 'none';
+        planetMenu.style.display = 'block';
 
-            if (intersects.length > 0) {
-                const clickedPlanet = intersects[0].object;
+        imageOverlay.classList.add('visible');
+        controls.enabled = false;
+        return; 
+        } 
+    }
+        
+        // 2. KIỂM TRA CÁC HÀNH TINH QUỸ ĐẠO (HIỆN ẢNH)
+        // Lưu ý: Nếu bạn chưa xóa corePlanet khỏi interactivePlanets ở bước 382,
+        // nó vẫn có thể kích hoạt logic này và gây lỗi hiển thị.
+        const intersectsPlanets = raycaster.intersectObjects(interactivePlanets, true);
 
-                // TRUY CẬP AN TOÀN userData
-                if(clickedPlanet.userData.imageSrc) {
-                     overlayImage.src = clickedPlanet.userData.imageSrc;
-                }
-                
-                imageOverlay.classList.add('visible');
-                controls.enabled = false;
+        if (intersectsPlanets.length > 0) 
+            {
+           let clickedPlanetMesh = intersectsPlanets[0].object;
+            // Nếu đối tượng va chạm là Aura, lấy đối tượng cha (Planet Mesh)
+           if (!clickedPlanetMesh.userData.imageSrc) {
+            clickedPlanetMesh = clickedPlanetMesh.parent;
             }
-        }
+            const imageSrc = clickedPlanetMesh.userData.imageSrc;
+            // Truy cập ảnh cho hành tinh quỹ đạo
+            if(clickedPlanetMesh.userData.imageSrc) {
+                overlayImage.src = clickedPlanetMesh.userData.imageSrc;
+            }
+
+            // Ẩn menu, hiện ảnh
+            planetMenu.style.display = 'none';
+            overlayImage.style.display = 'block';
+            
+            imageOverlay.classList.add('visible');
+            controls.enabled = false;
+                }
+            }
+        
 
         function closeImageOverlay() {
             imageOverlay.classList.remove('visible');
             overlayImage.src = "";
+            overlayImage.style.display = 'none'; 
+            planetMenu.style.display = 'none';
             controls.enabled = true;
+            lastClickedPlanet = null; // Xóa đối tượng đã click
         }
 
         window.addEventListener('click', onPointerClick);
@@ -826,14 +1248,14 @@ startButton.addEventListener('click', handleStartButtonClick);
 
         let clock = new THREE.Clock();
         const scratchVector = new THREE.Vector3();
-
+        
         // --- VÒNG LẶP RENDER CHÍNH ---
         renderer.setAnimationLoop(() => {
             controls.update();
             
             const delta = clock.getDelta(); 
             let t = clock.getElapsedTime() * 0.5;
-            corePlanet.rotation.y += 0.005; // Tốc độ xoay chậm
+            // CẬP NHẬT CHUNG: Sao chổi (Comets) - Giữ nguyên và chạy trong mọi cảnh
 
             // Dải Ngân Hà
             let rotationSpeedFactor = 1.0;
@@ -862,16 +1284,16 @@ startButton.addEventListener('click', handleStartButtonClick);
                 // 5. Tự quay (Rotation)
                 data.mesh.rotation.y += 0.01;
             });
-
+        
             // CẬP NHẬT VỊ TRÍ VỆT SAO CHỔI DẠNG HẠT
             comets_data.forEach(comet => {
                 let R = comet.initial_radius;
 
                 comet.angle += COMET_SPEED * comet.speed_factor * delta * 0.15;
-
+            
+                // cập nhật vệt sao chổi
                 let current_angle = comet.angle;
                 let orbit_rotation = comet.orbit_rotation;
-
                 let x_new = R * Math.cos(orbit_rotation + comet.tilt_factor) * Math.cos(current_angle);
                 let y_new = R * Math.sin(current_angle);
                 let z_new = R * Math.sin(orbit_rotation + comet.tilt_factor) * Math.cos(current_angle);
@@ -880,7 +1302,6 @@ startButton.addEventListener('click', handleStartButtonClick);
                 let head_pos_new = new THREE.Vector3(x_new, y_new, z_new);
 
                 comet.direction.copy(head_pos_new).sub(head_pos_old).normalize();
-
                 comet.current_head_pos.copy(head_pos_new);
 
                 let positions = comet.positions_array;
@@ -907,18 +1328,110 @@ startButton.addEventListener('click', handleStartButtonClick);
                 comet.mesh.geometry.attributes.position.needsUpdate = true;
                 comet.color_attributes.needsUpdate = true;
             });
+            // ----------------------------------------------------
+            // KHỐI LOGIC RIÊNG BIỆT DỰA TRÊN CẢNH HIỆN TẠI
+            // ----------------------------------------------------
+            if (currentScene === scene) {
+            // Logic Scene chính (Galaxy) - Chuyển logic cũ vào đây
+            corePlanet.rotation.y += 0.005; 
+        
+            let rotationSpeedFactor = 1.0;
+            gu.time.value = (t * rotationSpeedFactor) * Math.PI;
+            p_galaxy.rotation.y = t * 0.05 * rotationSpeedFactor;
+
+            // Cập nhật quỹ đạo hành tinh GALAXY
+            planetOrbitData.forEach(data => {
+            data.angle += data.speed * delta;
+            
+            let x = data.radius * Math.cos(data.angle);
+            let z = data.radius * Math.sin(data.angle);
+            let y = 0; 
+            
+            let position = new THREE.Vector3(x, y, z);
+            
+            position.applyAxisAngle(new THREE.Vector3(1, 0, 0), data.rotationX); 
+            position.applyAxisAngle(new THREE.Vector3(0, 0, 1), data.rotationZ); 
+
+            data.mesh.position.copy(position);
+            data.mesh.rotation.y += 0.01;
+            });
+        }
+            else if (currentScene === skyScene) {
+            // Logic Scene SKY (Aurora) - Logic mới
+        
+            // Xoay mặt phẳng Aurora nhẹ
+            auroraPlane.rotation.z += 0.0005;
+        
+            // Cập nhật vị trí các hành tinh trong cảnh SKY (Xoay nhẹ)
+            skyOrbitData.forEach(data => {
+            data.angle += data.speed * delta;
+            data.mesh.position.x = data.radius * Math.cos(data.angle);
+            data.mesh.position.z = data.radius * Math.sin(data.angle);
+            data.mesh.rotation.y += 0.01;
+            });
+            }
+            // KHỐI LOGIC MỚI CHO OCEAN
+            else if (currentScene === oceanScene) {
+                // Đảm bảo particles tồn tại trước khi cập nhật
+                if (oceanParticles) {
+                    // Xoay nhẹ nhàng khối bọt biển
+                    oceanParticles.rotation.y += 0.001;
+                }
+            }
+            /* 🌟 VỊ TRÍ CHÈN LOGIC GROUND BẮT ĐẦU TỪ ĐÂY 🌟 */
+            
+            // KHỐI LOGIC CHO GROUND: Camera quay nhẹ xung quanh
+            else if (currentScene === groundScene) {
+                // Quay camera xung quanh để có góc nhìn tốt hơn
+                // t là clock.getElapsedTime() * 0.5;
+                camera.position.x = Math.cos(t * 0.1) * 60;
+                camera.position.z = Math.sin(t * 0.1) * 60;
+                camera.lookAt(0, 5, 0); // Luôn nhìn vào hành tinh ở vị trí Y=5
+            }
+            /* 🌟 VỊ TRÍ CHÈN LOGIC GROUND KẾT THÚC 🌟 */
 
             // HIỆU ỨNG DAO ĐỘNG NỀN
             let colorFactor = Math.sin(t * 0.5) * 0.05 + 0.95;
-            let newColor = FOG_COLOR.clone().lerp(new THREE.Color(0x200020), colorFactor * 0.1);
+            let baseColor = (currentScene === scene) ? FOG_COLOR : new THREE.Color(0x00001A);
+            let lerpTarget = (currentScene === scene) ? new THREE.Color(0x200020) : new THREE.Color(0x000033);
+    
+            let newColor = baseColor.clone().lerp(lerpTarget, colorFactor * 0.1);
 
-            scene.background.copy(newColor);
-            if (scene.fog) {
-                scene.fog.color.copy(newColor);
+            // Áp dụng màu nền/fog cho scene đang hoạt động
+            currentScene.background.copy(newColor);
+            if (currentScene.fog) {
+            currentScene.fog.color.copy(newColor);
             }
 
-            renderer.render(scene, camera);
+            renderer.render(currentScene, camera);
+            });
+        
+        // 🌟 VỊ TRÍ CHÈN LOGIC XỬ LÝ CHỌN MENU MỚI 🌟
+        
+        // --- XỬ LÝ SỰ KIỆN MENU ---
+        const menuItems = document.querySelectorAll('.menu-item');
+
+        menuItems.forEach(item => {
+            item.addEventListener('click', function() {
+                const sceneName = this.getAttribute('data-scene');
+                
+                console.log(`Đã chọn từ Lõi Tinh Cầu: ${sceneName}`);
+                
+                // Đóng menu sau khi chọn
+                closeImageOverlay(); 
+                
+                // 🌟 LOGIC CHUYỂN CẢNH 🌟
+                if (sceneName === 'sky') {
+                loadSkyScene();
+                } else if (sceneName === 'ocean') {
+                 loadOceanScene(); // Đã thay đổi
+                } else if (sceneName === 'ground') {
+                 loadGroundScene(); // Đã thay đổi
+                }
+            });
         });
+      
+        // --- KẾT THÚC XỬ LÝ SỰ KIỆN MENU ---
     </script>
 
     <script>
@@ -933,13 +1446,13 @@ startButton.addEventListener('click', handleStartButtonClick);
             }).catch(error => {
                 console.warn("Autoplay was prevented. User interaction required.", error);
             });
-
-            document.removeEventListener('click', startAudio);
-            document.removeEventListener('touchend', startAudio);
         }
-
-        document.addEventListener('click', startAudio);
-        document.addEventListener('touchend', startAudio);
+        //document.removeEventListener('click', startAudio);
+        //document.removeEventListener('touchend', startAudio);
+        
+    
+        //document.addEventListener('click', startAudio);
+        //document.addEventListener('touchend', startAudio);
     </script>
 </body>
 </html>
